@@ -35,7 +35,7 @@ export function DispatchPage({
   onQueueStateChange,
 }: DispatchPageProps) {
   const [composingNew, setComposingNew] = useState(false);
-  const [randomPoolIds, setRandomPoolIds] = useState<string[]>(() => messages.map((m) => m.id));
+  const [excludedPoolIds, setExcludedPoolIds] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [selectedEntries, setSelectedEntries] = useState<SelectedEntry[]>([]);
@@ -56,7 +56,8 @@ export function DispatchPage({
 
   const contactsById = new Map(contacts.map((c) => [c.id, c]));
   const messageIdsSet = new Set(messages.map((m) => m.id));
-  const activePoolIds = randomPoolIds.filter((id) => messageIdsSet.has(id));
+  const excludedPoolSet = new Set(excludedPoolIds);
+  const activePoolIds = messages.map((m) => m.id).filter((id) => !excludedPoolSet.has(id));
   const activePoolSet = new Set(activePoolIds);
   const defaultMessageId = messages[0]?.id ?? "";
 
@@ -72,7 +73,7 @@ export function DispatchPage({
   const selectedIdSet = new Set(resolvedSelected.map((e) => e.contactId));
 
   function togglePoolMessage(messageId: string) {
-    setRandomPoolIds((prev) =>
+    setExcludedPoolIds((prev) =>
       prev.includes(messageId) ? prev.filter((id) => id !== messageId) : [...prev, messageId],
     );
   }
@@ -159,10 +160,10 @@ export function DispatchPage({
               <h2 className="form-title">Mensagens para sorteio aleatório</h2>
               {messages.length > 0 && (
                 <div className="inline-button-group">
-                  <button type="button" className="secondary-button compact-button" onClick={() => setRandomPoolIds(messages.map((m) => m.id))}>
+                  <button type="button" className="secondary-button compact-button" onClick={() => setExcludedPoolIds([])}>
                     Marcar todas
                   </button>
-                  <button type="button" className="secondary-button compact-button" onClick={() => setRandomPoolIds([])}>
+                  <button type="button" className="secondary-button compact-button" onClick={() => setExcludedPoolIds(messages.map((m) => m.id))}>
                     Desmarcar todas
                   </button>
                 </div>

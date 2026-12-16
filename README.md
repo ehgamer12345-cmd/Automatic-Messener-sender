@@ -1,6 +1,6 @@
 # Automatic Messenger Inviter
 
-Aplicativo desktop em Electron, React e TypeScript para gerenciar localmente uma agenda de **Contatos** (com etiquetas, busca por nome ou telefone e normalização de números brasileiros), modelos de **Mensagens** (com prévia ao vivo de `{nome}`), **Conexão** com o WhatsApp, fila de **Disparo** e **Configurações** de intervalo e limite diário de envios.
+Aplicativo desktop em Electron, React e TypeScript para gerenciar localmente uma agenda de **Contatos** (com etiquetas, busca por nome ou telefone e normalização de números brasileiros), modelos de **Mensagens** (com prévia ao vivo de `{nome}`), **Conexão** com o WhatsApp, fila de **Disparo** e **Configurações** de intervalo e limite diário de envios. Ao alternar entre as abas (**Conexão**, **Contatos**, **Mensagens**, **Disparo**, **Configurações**), o aplicativo preserva formulários abertos, textos digitados, filtros, seleções e a posição de rolagem de cada tela.
 
 ## Requisitos
 
@@ -36,6 +36,17 @@ npm run build
 - **Disparo:** na tela **Disparo**, selecione os contatos (por busca, etiqueta ou individualmente) e defina para cada um o modo **Aleatória** (sorteio entre as mensagens marcadas evitando repetir a última mensagem enviada ao contato quando houver alternativa) ou **Específica**.
 - **Proteção e controle:** cada envio verifica se o número possui WhatsApp antes de transmitir, respeita um intervalo aleatório configurado em segundos (mínimo `5 s`, padrão `20 s` a `60 s`) e interrompe a fila ao atingir o limite diário. É possível pausar, retomar ou cancelar um disparo em andamento; quedas de conexão pausam a fila automaticamente.
 
+## Gerar instalador para Windows (`.exe`)
+
+Em uma máquina Windows x64 com Node.js 22:
+
+```bash
+npm install
+npm run dist:win
+```
+
+O comando gera o instalador NSIS (`.exe` em português do Brasil) na pasta `dist/`. Para instalar e executar no Windows, abra o `.exe` gerado em `dist/`, escolha a pasta de instalação e conclua o assistente; o instalador cria atalhos na Área de Trabalho e no Menu Iniciar.
+
 ## Armazenamento local
 
-Os dados da agenda, mensagens, configurações e contagem diária são salvos localmente na pasta de dados do aplicativo (`userData` do Electron), no arquivo `data.json`.
+Os dados da agenda, mensagens, configurações e contagem diária são salvos localmente na pasta de dados do aplicativo (`userData` do Electron), no arquivo `data.json`, e a sessão do WhatsApp fica em `whatsapp-session/`. No Windows, esses caminhos ficam em `%APPDATA%\Automatic Messenger Inviter\data.json` e `%APPDATA%\Automatic Messenger Inviter\whatsapp-session\`.

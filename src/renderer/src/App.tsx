@@ -213,26 +213,42 @@ export function App() {
         </nav>
       </aside>
       <main className="content">
-        {activePage === "connection" && (
+        <div
+          className="tab-panel"
+          hidden={activePage !== "connection"}
+          aria-hidden={activePage !== "connection"}
+        >
           <ConnectionPage
             whatsappState={state.whatsapp}
             onStateChange={handleWhatsAppStateChange}
           />
-        )}
-        {activePage === "contacts" && (
+        </div>
+        <div
+          className="tab-panel"
+          hidden={activePage !== "contacts"}
+          aria-hidden={activePage !== "contacts"}
+        >
           <ContactsPage
             contacts={state.snapshot.contacts}
             onUpdated={handleUpdated}
           />
-        )}
-        {activePage === "messages" && (
+        </div>
+        <div
+          className="tab-panel"
+          hidden={activePage !== "messages"}
+          aria-hidden={activePage !== "messages"}
+        >
           <MessagesPage
             messages={state.snapshot.messages}
             contacts={state.snapshot.contacts}
             onUpdated={handleUpdated}
           />
-        )}
-        {activePage === "dispatch" && (
+        </div>
+        <div
+          className="tab-panel"
+          hidden={activePage !== "dispatch"}
+          aria-hidden={activePage !== "dispatch"}
+        >
           <DispatchPage
             contacts={state.snapshot.contacts}
             messages={state.snapshot.messages}
@@ -241,13 +257,17 @@ export function App() {
             queueState={state.queue}
             onQueueStateChange={handleQueueStateChange}
           />
-        )}
-        {activePage === "settings" && (
+        </div>
+        <div
+          className="tab-panel"
+          hidden={activePage !== "settings"}
+          aria-hidden={activePage !== "settings"}
+        >
           <SettingsPage
             settings={state.snapshot.settings}
             onUpdated={handleUpdated}
           />
-        )}
+        </div>
       </main>
     </div>
   );
