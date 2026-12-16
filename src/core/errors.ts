@@ -71,3 +71,32 @@ export class UnsupportedSchemaVersionError extends Error {
     this.version = version;
   }
 }
+
+export class WhatsAppNotConnectedError extends Error {
+  constructor(message = "Conecte o WhatsApp antes de iniciar o disparo.") {
+    super(message);
+    this.name = "WhatsAppNotConnectedError";
+  }
+}
+
+export type QueueStateErrorCode = "queue_already_running" | "queue_not_active";
+
+export class QueueStateError extends Error {
+  readonly code: QueueStateErrorCode;
+
+  constructor(code: QueueStateErrorCode, message: string) {
+    super(message);
+    this.name = "QueueStateError";
+    this.code = code;
+  }
+}
+
+export class DailyLimitReachedError extends Error {
+  readonly limit: number;
+
+  constructor(limit: number) {
+    super(`O limite diário de ${limit} envios já foi atingido hoje.`);
+    this.name = "DailyLimitReachedError";
+    this.limit = limit;
+  }
+}

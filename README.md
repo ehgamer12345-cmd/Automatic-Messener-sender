@@ -1,6 +1,6 @@
 # Automatic Messenger Inviter
 
-Aplicativo desktop em Electron, React e TypeScript para gerenciar localmente uma agenda de **Contatos** (com etiquetas, busca por nome ou telefone e normalização de números brasileiros), modelos de **Mensagens** (com prévia ao vivo de `{nome}`) e **Configurações** de intervalo e limite diário de envios.
+Aplicativo desktop em Electron, React e TypeScript para gerenciar localmente uma agenda de **Contatos** (com etiquetas, busca por nome ou telefone e normalização de números brasileiros), modelos de **Mensagens** (com prévia ao vivo de `{nome}`), **Conexão** com o WhatsApp, fila de **Disparo** e **Configurações** de intervalo e limite diário de envios.
 
 ## Requisitos
 
@@ -30,6 +30,12 @@ npm test
 npm run build
 ```
 
+## Conexão e disparo
+
+- **Conexão:** o pareamento é feito por QR Code exibido na tela **Conexão**. As credenciais da sessão ficam salvas localmente em `<userData>/whatsapp-session/` e são reaproveitadas ao reabrir o aplicativo até que o usuário clique em **Desconectar**.
+- **Disparo:** na tela **Disparo**, selecione os contatos (por busca, etiqueta ou individualmente) e defina para cada um o modo **Aleatória** (sorteio entre as mensagens marcadas evitando repetir a última mensagem enviada ao contato quando houver alternativa) ou **Específica**.
+- **Proteção e controle:** cada envio verifica se o número possui WhatsApp antes de transmitir, respeita um intervalo aleatório configurado em segundos (mínimo `5 s`, padrão `20 s` a `60 s`) e interrompe a fila ao atingir o limite diário. É possível pausar, retomar ou cancelar um disparo em andamento; quedas de conexão pausam a fila automaticamente.
+
 ## Armazenamento local
 
-Os dados são salvos localmente na pasta de dados do aplicativo (`userData` do Electron), no arquivo `data.json`.
+Os dados da agenda, mensagens, configurações e contagem diária são salvos localmente na pasta de dados do aplicativo (`userData` do Electron), no arquivo `data.json`.

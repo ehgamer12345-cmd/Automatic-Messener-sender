@@ -1,10 +1,14 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow } from "electron";
+import { IPC_CHANNELS } from "../shared/ipc";
 import { createAppDataService } from "./appDataService";
 import { DataFileStore } from "./dataFile";
 import { registerIpcHandlers } from "./ipc";
+import { createQueueRunner, type QueueRunner } from "./queueRunner";
+import { createBaileysWhatsAppGateway } from "./whatsappGateway";
 
 function localToday(): string {
   const now = new Date();
@@ -67,18 +71,57 @@ function createMainWindow(): BrowserWindow {
   return mainWindow;
 }
 
+let activeRunner: QueueRunner | null = null;
+let runnerActive = false;
+
 app.whenReady().then(() => {
-  const dataPath = join(app.getPath("userData"), "data.json");
+  const userDataDir = app.getPath("userData");
+  const dataPath = join(userDataDir, "data.json");
+  const sessionDir = join(userDataDir, "whatsapp-session");
   const store = new DataFileStore(dataPath);
   const service = createAppDataService(store, {
     newId: randomUUID,
     today: localToday,
   });
 
-  registerIpcHandlers(service);
-  createMainWindow();
+  const whatsappGateway = createBaileysWhatsAppGateway(sessionDir);
+  const queueRunner = createQueueRunner({
+    dataService: service,
+    gateway: whatsappGateway,
+    today: localToday,
+  });
+  activeRunner = queueRunner;
+
+  registerIpcHandlers(service, whatsappGateway, queueRunner);
+  const mainWindow = createMainWindow();
+
+  const sendToWindow = (channel: string, payload: unknown): void => {
+    if (!mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+      mainWindow.webContents.send(channel, payload);
+    }
+  };
+
+  const unsubWa = whatsappGateway.onStateChange((state) => {
+    sendToWindow(IPC_CHANNELS.whatsappStateChanged, state);
+  });
+  const unsubQueue = queueRunner.onStateChange((state) => {
+    runnerActive = state.status === "running" || state.status === "paused";
+    sendToWindow(IPC_CHANNELS.queueStateChanged, state);
+  });
+
+  mainWindow.on("closed", () => {
+    unsubWa();
+    unsubQueue();
+  });
+
+  if (existsSync(join(sessionDir, "creds.json"))) {
+    void whatsappGateway.connect();
+  }
 });
 
 app.on("window-all-closed", () => {
+  if (runnerActive) {
+    activeRunner?.cancel();
+  }
   app.quit();
 });

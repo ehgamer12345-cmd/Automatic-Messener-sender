@@ -49,3 +49,65 @@ export interface AppSnapshot {
   messages: Message[];
   settings: Settings;
 }
+
+export type WhatsAppConnectionStatus =
+  | "disconnected"
+  | "connecting"
+  | "qr"
+  | "connected";
+
+export interface WhatsAppState {
+  status: WhatsAppConnectionStatus;
+  qrDataUrl: string | null;
+  phoneNumber: string | null;
+  errorMessage: string | null;
+}
+
+export type QueueItemMode = "random" | "specific";
+
+export interface QueueItemInput {
+  contactId: string;
+  mode: QueueItemMode;
+  messageId?: string;
+}
+
+export interface QueueStartInput {
+  items: QueueItemInput[];
+  randomPoolMessageIds: string[];
+}
+
+export type QueueItemStatus = "pending" | "sending" | "sent" | "failed";
+
+export type QueueFailureReason =
+  | "invalid_number"
+  | "not_on_whatsapp"
+  | "send_error"
+  | "canceled";
+
+export type QueueRunStatus =
+  | "idle"
+  | "running"
+  | "paused"
+  | "completed"
+  | "canceled";
+
+export interface QueueItemState {
+  contactId: string;
+  contactName: string;
+  phoneE164: string;
+  mode: QueueItemMode;
+  messageId: string | null;
+  messageTitle: string | null;
+  status: QueueItemStatus;
+  failureReason: QueueFailureReason | null;
+  errorMessage: string | null;
+}
+
+export interface QueueState {
+  status: QueueRunStatus;
+  items: QueueItemState[];
+  dailySentCount: number;
+  dailyLimit: number;
+  waitingNextSendS: number | null;
+  pauseReason: string | null;
+}

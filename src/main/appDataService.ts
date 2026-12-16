@@ -1,6 +1,7 @@
 import { toSnapshot } from "../core/appData";
 import { addContact, removeContact, updateContact } from "../core/contacts";
 import { addMessage, removeMessage, updateMessage } from "../core/messages";
+import { recordSuccessfulSend as recordSendInData } from "../core/queue";
 import { updateSettings } from "../core/settings";
 import {
   validateContactInput,
@@ -22,6 +23,7 @@ export interface AppDataServiceDeps {
 
 export interface AppDataService {
   readonly filePath: string;
+  getAppData(): AppData;
   getSnapshot(): AppSnapshot;
   addContact(input: unknown): AppSnapshot;
   updateContact(id: unknown, input: unknown): AppSnapshot;
@@ -30,6 +32,7 @@ export interface AppDataService {
   updateMessage(id: unknown, input: unknown): AppSnapshot;
   removeMessage(id: unknown): AppSnapshot;
   updateSettings(settings: unknown): AppSnapshot;
+  recordSuccessfulSend(contactId: string, messageId: string): AppData;
 }
 
 /**
@@ -53,16 +56,24 @@ export function createAppDataService(
     return state.data;
   }
 
-  function commit(transform: (current: AppData) => AppData): AppSnapshot {
+  function commitData(transform: (current: AppData) => AppData): AppData {
     const current = requireReady();
     const next = transform(current);
     store.save(next);
     state = { kind: "ready", data: next };
-    return toSnapshot(next);
+    return structuredClone(next);
+  }
+
+  function commit(transform: (current: AppData) => AppData): AppSnapshot {
+    return toSnapshot(commitData(transform));
   }
 
   return {
     filePath: store.filePath,
+
+    getAppData(): AppData {
+      return structuredClone(requireReady());
+    },
 
     getSnapshot(): AppSnapshot {
       return toSnapshot(requireReady());
@@ -117,6 +128,12 @@ export function createAppDataService(
         const valid = validateSettings(settings);
         return updateSettings(current, valid);
       });
+    },
+
+    recordSuccessfulSend(contactId: string, messageId: string): AppData {
+      return commitData((current) =>
+        recordSendInData(current, contactId, messageId, deps.today()),
+      );
     },
   };
 }

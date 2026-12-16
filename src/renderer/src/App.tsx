@@ -1,16 +1,27 @@
 import { useEffect, useState } from "react";
-import type { AppSnapshot } from "../../shared/contracts";
+import type {
+  AppSnapshot,
+  QueueState,
+  WhatsAppState,
+} from "../../shared/contracts";
 import type { AppErrorCode } from "../../shared/ipc";
+import { ConnectionPage } from "./ConnectionPage";
 import { ContactsPage } from "./ContactsPage";
+import { DispatchPage } from "./DispatchPage";
 import { MessagesPage } from "./MessagesPage";
 import { SettingsPage } from "./SettingsPage";
 
-type PageId = "contacts" | "messages" | "settings";
+type PageId = "connection" | "contacts" | "messages" | "dispatch" | "settings";
 
 type AppState =
   | { kind: "loading" }
   | { kind: "error"; code: AppErrorCode; message: string }
-  | { kind: "ready"; snapshot: AppSnapshot };
+  | {
+      kind: "ready";
+      snapshot: AppSnapshot;
+      whatsapp: WhatsAppState;
+      queue: QueueState;
+    };
 
 export function App() {
   const [state, setState] = useState<AppState>({ kind: "loading" });
@@ -18,21 +29,54 @@ export function App() {
 
   useEffect(() => {
     let cancelled = false;
-    window.api
-      .getSnapshot()
-      .then((result) => {
-        if (cancelled) {
-          return;
-        }
-        if (result.ok) {
-          setState({ kind: "ready", snapshot: result.value });
-        } else {
+
+    const unsubscribeWhatsApp = window.api.onWhatsAppStateChanged((whatsapp) => {
+      if (cancelled) return;
+      setState((prev) => (prev.kind === "ready" ? { ...prev, whatsapp } : prev));
+    });
+
+    const unsubscribeQueue = window.api.onQueueStateChanged((queue) => {
+      if (cancelled) return;
+      setState((prev) => (prev.kind === "ready" ? { ...prev, queue } : prev));
+    });
+
+    Promise.all([
+      window.api.getSnapshot(),
+      window.api.getWhatsAppState(),
+      window.api.getQueueState(),
+    ])
+      .then(([snapshotResult, whatsappResult, queueResult]) => {
+        if (cancelled) return;
+        if (!snapshotResult.ok) {
           setState({
             kind: "error",
-            code: result.error.code,
-            message: result.error.message,
+            code: snapshotResult.error.code,
+            message: snapshotResult.error.message,
           });
+          return;
         }
+        if (!whatsappResult.ok) {
+          setState({
+            kind: "error",
+            code: whatsappResult.error.code,
+            message: whatsappResult.error.message,
+          });
+          return;
+        }
+        if (!queueResult.ok) {
+          setState({
+            kind: "error",
+            code: queueResult.error.code,
+            message: queueResult.error.message,
+          });
+          return;
+        }
+        setState({
+          kind: "ready",
+          snapshot: snapshotResult.value,
+          whatsapp: whatsappResult.value,
+          queue: queueResult.value,
+        });
       })
       .catch(() => {
         if (!cancelled) {
@@ -46,6 +90,8 @@ export function App() {
 
     return () => {
       cancelled = true;
+      unsubscribeWhatsApp();
+      unsubscribeQueue();
     };
   }, []);
 
@@ -74,14 +120,55 @@ export function App() {
     );
   }
 
-  const navItems: { id: PageId; label: string; count?: number }[] = [
+  const dispatchBadge =
+    state.queue.status === "running"
+      ? "Ativo"
+      : state.queue.status === "paused"
+        ? "Pausado"
+        : undefined;
+
+  const navItems: {
+    id: PageId;
+    label: string;
+    count?: number;
+    badgeText?: string;
+    badgeTone?: "running" | "paused";
+    statusDot?: WhatsAppState["status"];
+  }[] = [
+    { id: "connection", label: "Conexão", statusDot: state.whatsapp.status },
     { id: "contacts", label: "Contatos", count: state.snapshot.contacts.length },
     { id: "messages", label: "Mensagens", count: state.snapshot.messages.length },
+    {
+      id: "dispatch",
+      label: "Disparo",
+      badgeText: dispatchBadge,
+      badgeTone:
+        state.queue.status === "running" || state.queue.status === "paused"
+          ? state.queue.status
+          : undefined,
+    },
     { id: "settings", label: "Configurações" },
   ];
 
   const handleUpdated = (snapshot: AppSnapshot) =>
-    setState({ kind: "ready", snapshot });
+    setState((prev) =>
+      prev.kind === "ready"
+        ? {
+            ...prev,
+            snapshot,
+            queue:
+              prev.queue.status === "idle"
+                ? { ...prev.queue, dailyLimit: snapshot.settings.dailyLimit }
+                : prev.queue,
+          }
+        : prev,
+    );
+
+  const handleWhatsAppStateChange = (whatsapp: WhatsAppState) =>
+    setState((prev) => (prev.kind === "ready" ? { ...prev, whatsapp } : prev));
+
+  const handleQueueStateChange = (queue: QueueState) =>
+    setState((prev) => (prev.kind === "ready" ? { ...prev, queue } : prev));
 
   return (
     <div className="app-shell">
@@ -100,8 +187,23 @@ export function App() {
                     onClick={() => setActivePage(item.id)}
                   >
                     <span>{item.label}</span>
+                    {item.statusDot !== undefined && (
+                      <span
+                        className={`status-dot dot-${item.statusDot}`}
+                        aria-hidden="true"
+                      />
+                    )}
                     {item.count !== undefined && (
                       <span className="nav-badge">{item.count}</span>
+                    )}
+                    {item.badgeText !== undefined && (
+                      <span
+                        className={`nav-badge${
+                          item.badgeTone ? ` nav-badge-${item.badgeTone}` : ""
+                        }`}
+                      >
+                        {item.badgeText}
+                      </span>
                     )}
                   </button>
                 </li>
@@ -111,6 +213,12 @@ export function App() {
         </nav>
       </aside>
       <main className="content">
+        {activePage === "connection" && (
+          <ConnectionPage
+            whatsappState={state.whatsapp}
+            onStateChange={handleWhatsAppStateChange}
+          />
+        )}
         {activePage === "contacts" && (
           <ContactsPage
             contacts={state.snapshot.contacts}
@@ -122,6 +230,16 @@ export function App() {
             messages={state.snapshot.messages}
             contacts={state.snapshot.contacts}
             onUpdated={handleUpdated}
+          />
+        )}
+        {activePage === "dispatch" && (
+          <DispatchPage
+            contacts={state.snapshot.contacts}
+            messages={state.snapshot.messages}
+            settings={state.snapshot.settings}
+            whatsappState={state.whatsapp}
+            queueState={state.queue}
+            onQueueStateChange={handleQueueStateChange}
           />
         )}
         {activePage === "settings" && (

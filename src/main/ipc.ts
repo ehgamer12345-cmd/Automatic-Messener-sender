@@ -1,13 +1,18 @@
 import { ipcMain } from "electron";
 import {
   CorruptDataError,
+  DailyLimitReachedError,
   DuplicatePhoneError,
   NotFoundError,
+  QueueStateError,
   UnsupportedSchemaVersionError,
   ValidationError,
+  WhatsAppNotConnectedError,
 } from "../core/errors";
 import { IPC_CHANNELS, type IpcResult } from "../shared/ipc";
 import type { AppDataService } from "./appDataService";
+import type { QueueRunner } from "./queueRunner";
+import type { WhatsAppGateway } from "./whatsappGateway";
 
 function isErrnoException(error: unknown): error is NodeJS.ErrnoException {
   return (
@@ -23,10 +28,7 @@ function toErrorResult(
   filePath: string,
 ): IpcResult<never> {
   if (error instanceof ValidationError) {
-    return {
-      ok: false,
-      error: { code: "validation", message: error.message },
-    };
+    return { ok: false, error: { code: "validation", message: error.message } };
   }
   if (error instanceof DuplicatePhoneError) {
     return {
@@ -35,9 +37,21 @@ function toErrorResult(
     };
   }
   if (error instanceof NotFoundError) {
+    return { ok: false, error: { code: "not_found", message: error.message } };
+  }
+  if (error instanceof WhatsAppNotConnectedError) {
     return {
       ok: false,
-      error: { code: "not_found", message: error.message },
+      error: { code: "whatsapp_not_connected", message: error.message },
+    };
+  }
+  if (error instanceof QueueStateError) {
+    return { ok: false, error: { code: error.code, message: error.message } };
+  }
+  if (error instanceof DailyLimitReachedError) {
+    return {
+      ok: false,
+      error: { code: "daily_limit_reached", message: error.message },
     };
   }
   if (error instanceof CorruptDataError) {
@@ -86,10 +100,25 @@ function handle<T>(fn: () => T, filePath: string): IpcResult<T> {
   }
 }
 
+async function handleAsync<T>(
+  fn: () => Promise<T>,
+  filePath: string,
+): Promise<IpcResult<T>> {
+  try {
+    return { ok: true, value: await fn() };
+  } catch (error) {
+    return toErrorResult(error, filePath);
+  }
+}
+
 /**
- * Registers typed IPC handlers for contacts, messages, and settings.
+ * Registers typed IPC handlers for data persistence, WhatsApp connection, and send queue control.
  */
-export function registerIpcHandlers(service: AppDataService): void {
+export function registerIpcHandlers(
+  service: AppDataService,
+  whatsappGateway: WhatsAppGateway,
+  queueRunner: QueueRunner,
+): void {
   const { filePath } = service;
 
   ipcMain.handle(IPC_CHANNELS.getSnapshot, () =>
@@ -119,5 +148,31 @@ export function registerIpcHandlers(service: AppDataService): void {
   );
   ipcMain.handle(IPC_CHANNELS.updateSettings, (_event, settings: unknown) =>
     handle(() => service.updateSettings(settings), filePath),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.whatsappGetState, () =>
+    handle(() => whatsappGateway.getState(), filePath),
+  );
+  ipcMain.handle(IPC_CHANNELS.whatsappConnect, () =>
+    handleAsync(() => whatsappGateway.connect(), filePath),
+  );
+  ipcMain.handle(IPC_CHANNELS.whatsappDisconnect, () =>
+    handleAsync(() => whatsappGateway.disconnect(), filePath),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.queueGetState, () =>
+    handle(() => queueRunner.getState(), filePath),
+  );
+  ipcMain.handle(IPC_CHANNELS.queueStart, (_event, input: unknown) =>
+    handle(() => queueRunner.start(input), filePath),
+  );
+  ipcMain.handle(IPC_CHANNELS.queuePause, () =>
+    handle(() => queueRunner.pause(), filePath),
+  );
+  ipcMain.handle(IPC_CHANNELS.queueResume, () =>
+    handle(() => queueRunner.resume(), filePath),
+  );
+  ipcMain.handle(IPC_CHANNELS.queueCancel, () =>
+    handle(() => queueRunner.cancel(), filePath),
   );
 }
