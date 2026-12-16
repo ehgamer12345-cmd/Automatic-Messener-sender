@@ -1,0 +1,122 @@
+import { toSnapshot } from "../core/appData";
+import { addContact, removeContact, updateContact } from "../core/contacts";
+import { addMessage, removeMessage, updateMessage } from "../core/messages";
+import { updateSettings } from "../core/settings";
+import {
+  validateContactInput,
+  validateId,
+  validateMessageInput,
+  validateSettings,
+} from "../core/validation";
+import type { AppData, AppSnapshot } from "../shared/contracts";
+import type { DataFileStore } from "./dataFile";
+
+type ServiceState =
+  | { kind: "ready"; data: AppData }
+  | { kind: "failed"; error: unknown };
+
+export interface AppDataServiceDeps {
+  newId: () => string;
+  today: () => string;
+}
+
+export interface AppDataService {
+  readonly filePath: string;
+  getSnapshot(): AppSnapshot;
+  addContact(input: unknown): AppSnapshot;
+  updateContact(id: unknown, input: unknown): AppSnapshot;
+  removeContact(id: unknown): AppSnapshot;
+  addMessage(input: unknown): AppSnapshot;
+  updateMessage(id: unknown, input: unknown): AppSnapshot;
+  removeMessage(id: unknown): AppSnapshot;
+  updateSettings(settings: unknown): AppSnapshot;
+}
+
+/**
+ * Coordinates boundary validation, pure core operations, and atomic persistence.
+ */
+export function createAppDataService(
+  store: DataFileStore,
+  deps: AppDataServiceDeps,
+): AppDataService {
+  let state: ServiceState;
+  try {
+    state = { kind: "ready", data: store.load(deps.today()) };
+  } catch (error) {
+    state = { kind: "failed", error };
+  }
+
+  function requireReady(): AppData {
+    if (state.kind === "failed") {
+      throw state.error;
+    }
+    return state.data;
+  }
+
+  function commit(transform: (current: AppData) => AppData): AppSnapshot {
+    const current = requireReady();
+    const next = transform(current);
+    store.save(next);
+    state = { kind: "ready", data: next };
+    return toSnapshot(next);
+  }
+
+  return {
+    filePath: store.filePath,
+
+    getSnapshot(): AppSnapshot {
+      return toSnapshot(requireReady());
+    },
+
+    addContact(input: unknown): AppSnapshot {
+      return commit((current) => {
+        const draft = validateContactInput(input);
+        return addContact(current, draft, deps.newId());
+      });
+    },
+
+    updateContact(id: unknown, input: unknown): AppSnapshot {
+      return commit((current) => {
+        const validId = validateId(id);
+        const draft = validateContactInput(input);
+        return updateContact(current, validId, draft);
+      });
+    },
+
+    removeContact(id: unknown): AppSnapshot {
+      return commit((current) => {
+        const validId = validateId(id);
+        return removeContact(current, validId);
+      });
+    },
+
+    addMessage(input: unknown): AppSnapshot {
+      return commit((current) => {
+        const valid = validateMessageInput(input);
+        return addMessage(current, valid, deps.newId());
+      });
+    },
+
+    updateMessage(id: unknown, input: unknown): AppSnapshot {
+      return commit((current) => {
+        const validId = validateId(id);
+        const valid = validateMessageInput(input);
+        return updateMessage(current, validId, valid);
+      });
+    },
+
+    removeMessage(id: unknown): AppSnapshot {
+      return commit((current) => {
+        const validId = validateId(id);
+        return removeMessage(current, validId);
+      });
+    },
+
+    updateSettings(settings: unknown): AppSnapshot {
+      return commit((current) => {
+        const valid = validateSettings(settings);
+        return updateSettings(current, valid);
+      });
+    },
+  };
+}

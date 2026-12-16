@@ -1,1 +1,7 @@
 polaris/
+node_modules/
+out/
+dist/
+*.tmp
+data.json
+whatsapp-session/
