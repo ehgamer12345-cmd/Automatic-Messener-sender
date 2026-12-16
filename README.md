@@ -1,4 +1,4 @@
-# Automatic Messenger Inviter
+# Automatic Messenger Sender
 
 Aplicativo desktop em Electron, React e TypeScript para gerenciar localmente uma agenda de **Contatos** (com etiquetas, busca por nome ou telefone e normalização de números brasileiros), modelos de **Mensagens** (com prévia ao vivo de `{nome}`), **Conexão** com o WhatsApp, fila de **Disparo** e **Configurações** de intervalo e limite diário de envios. Ao alternar entre as abas (**Conexão**, **Contatos**, **Mensagens**, **Disparo**, **Configurações**), o aplicativo preserva formulários abertos, textos digitados, filtros, seleções e a posição de rolagem de cada tela.
 
