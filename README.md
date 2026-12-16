@@ -30,6 +30,13 @@ npm test
 npm run build
 ```
 
+## Importação de planilha
+
+Na aba **Contatos**, clique em **Importar planilha** para carregar contatos em lote a partir de arquivos `.csv` (UTF-8 com ou sem BOM, delimitador `,` ou `;` detectado automaticamente) ou Excel `.xlsx` (primeira aba).
+
+- **Colunas:** `nome`, `telefone` e `etiquetas` (opcional; múltiplas etiquetas separadas por vírgula dentro da célula). Os nomes das colunas não diferenciam maiúsculas de minúsculas.
+- **Prévia e validação:** antes de salvar, o aplicativo exibe os contatos prontos para importar, os telefones duplicados (já existentes na agenda ou repetidos no arquivo, ignorados automaticamente) e as linhas inválidas com o número da linha e o motivo.
+
 ## Conexão e disparo
 
 - **Conexão:** o pareamento é feito por QR Code exibido na tela **Conexão**. As credenciais da sessão ficam salvas localmente em `<userData>/whatsapp-session/` e são reaproveitadas ao reabrir o aplicativo até que o usuário clique em **Desconectar**.

@@ -86,3 +86,40 @@ export function removeContact(data: AppData, id: string): AppData {
     },
   };
 }
+
+/**
+ * Immutably appends validated contacts whose `phoneE164` is not yet in `data.contacts`
+ * or earlier in `drafts`, returning the updated `AppData` and import counts.
+ */
+export function addContactsBatch(
+  data: AppData,
+  drafts: readonly ValidatedContactDraft[],
+  newId: () => string,
+): { data: AppData; addedCount: number; skippedDuplicates: number } {
+  const seenPhones = new Set(data.contacts.map((contact) => contact.phoneE164));
+  const added: Contact[] = [];
+  let skippedDuplicates = 0;
+
+  for (const draft of drafts) {
+    if (seenPhones.has(draft.phoneE164)) {
+      skippedDuplicates += 1;
+      continue;
+    }
+    seenPhones.add(draft.phoneE164);
+    added.push({
+      id: newId(),
+      name: draft.name,
+      phoneE164: draft.phoneE164,
+      tags: [...draft.tags],
+    });
+  }
+
+  return {
+    data: {
+      ...data,
+      contacts: [...data.contacts, ...added],
+    },
+    addedCount: added.length,
+    skippedDuplicates,
+  };
+}

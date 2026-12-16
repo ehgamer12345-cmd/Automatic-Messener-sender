@@ -1,4 +1,5 @@
-import { ipcMain } from "electron";
+import { basename } from "node:path";
+import { BrowserWindow, dialog, ipcMain, type OpenDialogOptions } from "electron";
 import {
   CorruptDataError,
   DailyLimitReachedError,
@@ -9,9 +10,11 @@ import {
   ValidationError,
   WhatsAppNotConnectedError,
 } from "../core/errors";
+import { validateSpreadsheetImport } from "../core/importContacts";
 import { IPC_CHANNELS, type IpcResult } from "../shared/ipc";
 import type { AppDataService } from "./appDataService";
 import type { QueueRunner } from "./queueRunner";
+import { readSpreadsheetFile } from "./spreadsheetReader";
 import type { WhatsAppGateway } from "./whatsappGateway";
 
 function isErrnoException(error: unknown): error is NodeJS.ErrnoException {
@@ -134,6 +137,38 @@ export function registerIpcHandlers(
   );
   ipcMain.handle(IPC_CHANNELS.removeContact, (_event, id: unknown) =>
     handle(() => service.removeContact(id), filePath),
+  );
+  ipcMain.handle(IPC_CHANNELS.pickContactsSpreadsheet, () =>
+    handleAsync(async () => {
+      const parentWindow =
+        BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+      const options: OpenDialogOptions = {
+        title: "Selecionar planilha de contatos",
+        properties: ["openFile"],
+        filters: [
+          { name: "Planilhas (CSV ou Excel)", extensions: ["csv", "xlsx"] },
+        ],
+      };
+      const selection = parentWindow
+        ? await dialog.showOpenDialog(parentWindow, options)
+        : await dialog.showOpenDialog(options);
+      const selectedPath = selection.filePaths[0];
+      if (selection.canceled || !selectedPath) {
+        return null;
+      }
+      const parsed = await readSpreadsheetFile(selectedPath);
+      return validateSpreadsheetImport(
+        basename(selectedPath),
+        parsed.headers,
+        parsed.rows,
+        service.getAppData().contacts,
+      );
+    }, filePath),
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.confirmContactsImport,
+    (_event, inputs: unknown) =>
+      handle(() => service.importContacts(inputs), filePath),
   );
   ipcMain.handle(IPC_CHANNELS.addMessage, (_event, input: unknown) =>
     handle(() => service.addMessage(input), filePath),

@@ -1,5 +1,7 @@
 import type {
   AppSnapshot,
+  ContactImportPreview,
+  ContactImportResult,
   ContactInput,
   MessageInput,
   QueueStartInput,
@@ -13,6 +15,8 @@ export const IPC_CHANNELS = {
   addContact: "contacts:add",
   updateContact: "contacts:update",
   removeContact: "contacts:remove",
+  pickContactsSpreadsheet: "contacts:import-pick",
+  confirmContactsImport: "contacts:import-confirm",
   addMessage: "messages:add",
   updateMessage: "messages:update",
   removeMessage: "messages:remove",
@@ -51,6 +55,10 @@ export interface AppApi {
   addContact(input: ContactInput): Promise<IpcResult<AppSnapshot>>;
   updateContact(id: string, input: ContactInput): Promise<IpcResult<AppSnapshot>>;
   removeContact(id: string): Promise<IpcResult<AppSnapshot>>;
+  pickContactsSpreadsheet(): Promise<IpcResult<ContactImportPreview | null>>;
+  confirmContactsImport(
+    inputs: ContactInput[],
+  ): Promise<IpcResult<ContactImportResult>>;
   addMessage(input: MessageInput): Promise<IpcResult<AppSnapshot>>;
   updateMessage(id: string, input: MessageInput): Promise<IpcResult<AppSnapshot>>;
   removeMessage(id: string): Promise<IpcResult<AppSnapshot>>;

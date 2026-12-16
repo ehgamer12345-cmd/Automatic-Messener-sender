@@ -1,5 +1,11 @@
 import { toSnapshot } from "../core/appData";
-import { addContact, removeContact, updateContact } from "../core/contacts";
+import {
+  addContact,
+  addContactsBatch,
+  removeContact,
+  updateContact,
+} from "../core/contacts";
+import { ValidationError } from "../core/errors";
 import { addMessage, removeMessage, updateMessage } from "../core/messages";
 import { recordSuccessfulSend as recordSendInData } from "../core/queue";
 import { updateSettings } from "../core/settings";
@@ -9,7 +15,11 @@ import {
   validateMessageInput,
   validateSettings,
 } from "../core/validation";
-import type { AppData, AppSnapshot } from "../shared/contracts";
+import type {
+  AppData,
+  AppSnapshot,
+  ContactImportResult,
+} from "../shared/contracts";
 import type { DataFileStore } from "./dataFile";
 
 type ServiceState =
@@ -28,6 +38,7 @@ export interface AppDataService {
   addContact(input: unknown): AppSnapshot;
   updateContact(id: unknown, input: unknown): AppSnapshot;
   removeContact(id: unknown): AppSnapshot;
+  importContacts(inputs: unknown): ContactImportResult;
   addMessage(input: unknown): AppSnapshot;
   updateMessage(id: unknown, input: unknown): AppSnapshot;
   removeMessage(id: unknown): AppSnapshot;
@@ -99,6 +110,32 @@ export function createAppDataService(
         const validId = validateId(id);
         return removeContact(current, validId);
       });
+    },
+
+    importContacts(inputs: unknown): ContactImportResult {
+      if (!Array.isArray(inputs) || inputs.length === 0) {
+        throw new ValidationError(
+          "contacts",
+          "Nenhum contato válido para importar.",
+        );
+      }
+
+      const drafts = inputs.map((item) => validateContactInput(item));
+      let addedCount = 0;
+      let skippedDuplicates = 0;
+
+      const next = commitData((current) => {
+        const batch = addContactsBatch(current, drafts, deps.newId);
+        addedCount = batch.addedCount;
+        skippedDuplicates = batch.skippedDuplicates;
+        return batch.data;
+      });
+
+      return {
+        snapshot: toSnapshot(next),
+        addedCount,
+        skippedDuplicates,
+      };
     },
 
     addMessage(input: unknown): AppSnapshot {

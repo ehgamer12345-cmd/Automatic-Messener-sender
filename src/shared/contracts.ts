@@ -111,3 +111,38 @@ export interface QueueState {
   waitingNextSendS: number | null;
   pauseReason: string | null;
 }
+
+export interface ImportValidContact {
+  rowNumber: number;
+  name: string;
+  phoneE164: string;
+  tags: string[];
+}
+
+export interface ImportInvalidRow {
+  rowNumber: number;
+  name: string;
+  phone: string;
+  reason: string;
+}
+
+export interface ImportDuplicateRow {
+  rowNumber: number;
+  name: string;
+  phoneE164: string;
+  reason: string;
+}
+
+export interface ContactImportPreview {
+  fileName: string;
+  totalRows: number;
+  valid: ImportValidContact[];
+  invalid: ImportInvalidRow[];
+  duplicates: ImportDuplicateRow[];
+}
+
+export interface ContactImportResult {
+  snapshot: AppSnapshot;
+  addedCount: number;
+  skippedDuplicates: number;
+}

@@ -1,7 +1,7 @@
 {
   "name": "automatic-messenger-inviter",
   "productName": "Automatic Messenger Inviter",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "main": "out/main/index.js",
@@ -17,6 +17,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.20.8",
+    "@types/papaparse": "^5.5.3",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
@@ -36,6 +37,8 @@
   },
   "dependencies": {
     "@whiskeysockets/baileys": "^7.2.3",
+    "exceljs": "^4.4.0",
+    "papaparse": "^5.7.2",
     "qrcode": "^1.5.4"
   }
 }

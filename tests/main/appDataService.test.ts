@@ -7,7 +7,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CorruptDataError,
   DuplicatePhoneError,
@@ -139,5 +139,75 @@ describe("appDataService", () => {
 
     expect(existsSync(`${filePath}.tmp`)).toBe(false);
     expect(readFileSync(filePath)).toEqual(rawBytes);
+  });
+
+  it("imports valid contacts atomically in one save and skips duplicates safely", () => {
+    const store = new DataFileStore(filePath);
+    const service = createAppDataService(store, {
+      newId: () => `id-${nextId++}`,
+      today: () => "2026-12-16",
+    });
+
+    service.addContact({
+      name: "Carlos",
+      phone: "11999990000",
+      tags: ["vip"],
+    });
+
+    const saveSpy = vi.spyOn(store, "save");
+
+    const result = service.importContacts([
+      { name: "Carlos Dup", phone: "(11) 99999-0000", tags: [] },
+      { name: "Ana", phone: "11987654321", tags: ["retorno", "Retorno"] },
+      { name: "Ana Dup", phone: "+55 11 98765-4321", tags: [] },
+      { name: "Bruno", phone: "2132321010", tags: [] },
+    ]);
+
+    expect(saveSpy).toHaveBeenCalledTimes(1);
+    expect(result.addedCount).toBe(2);
+    expect(result.skippedDuplicates).toBe(2);
+    expect(result.snapshot.contacts).toEqual([
+      {
+        id: "id-1",
+        name: "Carlos",
+        phoneE164: "5511999990000",
+        tags: ["vip"],
+      },
+      {
+        id: "id-2",
+        name: "Ana",
+        phoneE164: "5511987654321",
+        tags: ["retorno"],
+      },
+      {
+        id: "id-3",
+        name: "Bruno",
+        phoneE164: "552132321010",
+        tags: [],
+      },
+    ]);
+
+    const reloaded = makeService().getSnapshot();
+    expect(reloaded.contacts).toEqual(result.snapshot.contacts);
+  });
+
+  it("rejects empty or invalid import batch without touching disk", () => {
+    const service = makeService();
+    service.addContact({
+      name: "Ana",
+      phone: "11987654321",
+      tags: [],
+    });
+    const before = readFileSync(filePath);
+
+    expect(() => service.importContacts([])).toThrow(ValidationError);
+    expect(() =>
+      service.importContacts([
+        { name: "Ok", phone: "11912345678", tags: [] },
+        { name: "", phone: "11988887777", tags: [] },
+      ]),
+    ).toThrow(ValidationError);
+
+    expect(readFileSync(filePath)).toEqual(before);
   });
 });

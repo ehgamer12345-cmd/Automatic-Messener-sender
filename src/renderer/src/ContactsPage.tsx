@@ -1,8 +1,14 @@
 import { useState } from "react";
 import { collectUniqueTags, filterContacts } from "../../core/contactFilter";
 import { formatBrazilianPhone } from "../../core/phone";
-import type { AppSnapshot, Contact } from "../../shared/contracts";
+import type {
+  AppSnapshot,
+  Contact,
+  ContactImportPreview,
+  ContactImportResult,
+} from "../../shared/contracts";
 import { ContactForm } from "./ContactForm";
+import { ContactImportPanel } from "./ContactImportPanel";
 
 interface ContactsPageProps {
   contacts: Contact[];
@@ -18,9 +24,13 @@ export function ContactsPage({ contacts, onUpdated }: ContactsPageProps) {
   const [query, setQuery] = useState("");
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [formMode, setFormMode] = useState<FormMode>({ kind: "closed" });
+  const [importPreview, setImportPreview] =
+    useState<ContactImportPreview | null>(null);
+  const [pickingFile, setPickingFile] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
+  const [pageSuccess, setPageSuccess] = useState<string | null>(null);
 
   const availableTags = collectUniqueTags(contacts);
   const activeTag =
@@ -34,7 +44,44 @@ export function ContactsPage({ contacts, onUpdated }: ContactsPageProps) {
   function handleSaved(snapshot: AppSnapshot) {
     setFormMode({ kind: "closed" });
     setPageError(null);
+    setPageSuccess(null);
     onUpdated(snapshot);
+  }
+
+  async function handlePickSpreadsheet() {
+    setPickingFile(true);
+    setConfirmDeleteId(null);
+    setPageError(null);
+    setPageSuccess(null);
+
+    try {
+      const result = await window.api.pickContactsSpreadsheet();
+      if (result.ok) {
+        if (result.value !== null) {
+          setFormMode({ kind: "closed" });
+          setImportPreview(result.value);
+        }
+      } else {
+        setPageError(result.error.message);
+      }
+    } catch {
+      setPageError("Não foi possível ler a planilha selecionada.");
+    } finally {
+      setPickingFile(false);
+    }
+  }
+
+  function handleImported(result: ContactImportResult) {
+    setImportPreview(null);
+    setPageError(null);
+    const skippedNote =
+      result.skippedDuplicates > 0
+        ? ` (${result.skippedDuplicates} duplicado(s) ignorado(s)).`
+        : ".";
+    setPageSuccess(
+      `Importação concluída: ${result.addedCount} contato(s) adicionado(s)${skippedNote}`,
+    );
+    onUpdated(result.snapshot);
   }
 
   async function handleConfirmDelete(id: string) {
@@ -63,18 +110,38 @@ export function ContactsPage({ contacts, onUpdated }: ContactsPageProps) {
     <section className="page page-wide">
       <header className="page-header page-header-row">
         <h1>Contatos</h1>
-        <button
-          type="button"
-          className="primary-button"
-          onClick={() => {
-            setConfirmDeleteId(null);
-            setPageError(null);
-            setFormMode({ kind: "create" });
-          }}
-        >
-          Novo contato
-        </button>
+        <div className="inline-button-group">
+          <button
+            type="button"
+            className="secondary-button"
+            disabled={pickingFile}
+            onClick={handlePickSpreadsheet}
+          >
+            {pickingFile ? "Abrindo planilha…" : "Importar planilha"}
+          </button>
+          <button
+            type="button"
+            className="primary-button"
+            onClick={() => {
+              setConfirmDeleteId(null);
+              setImportPreview(null);
+              setPageError(null);
+              setPageSuccess(null);
+              setFormMode({ kind: "create" });
+            }}
+          >
+            Novo contato
+          </button>
+        </div>
       </header>
+
+      {importPreview !== null && (
+        <ContactImportPanel
+          preview={importPreview}
+          onImported={handleImported}
+          onCancel={() => setImportPreview(null)}
+        />
+      )}
 
       {formMode.kind !== "closed" && (
         <ContactForm
@@ -119,6 +186,12 @@ export function ContactsPage({ contacts, onUpdated }: ContactsPageProps) {
           </select>
         </div>
       </div>
+
+      {pageSuccess && (
+        <p className="feedback success" role="status">
+          {pageSuccess}
+        </p>
+      )}
 
       {pageError && (
         <p className="feedback error" role="alert">
@@ -183,7 +256,9 @@ export function ContactsPage({ contacts, onUpdated }: ContactsPageProps) {
                         className="secondary-button"
                         onClick={() => {
                           setConfirmDeleteId(null);
+                          setImportPreview(null);
                           setPageError(null);
+                          setPageSuccess(null);
                           setFormMode({ kind: "edit", contact });
                         }}
                       >

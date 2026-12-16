@@ -21,6 +21,10 @@ const api: AppApi = {
   updateContact: (id, input) =>
     ipcRenderer.invoke(IPC_CHANNELS.updateContact, id, input),
   removeContact: (id) => ipcRenderer.invoke(IPC_CHANNELS.removeContact, id),
+  pickContactsSpreadsheet: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.pickContactsSpreadsheet),
+  confirmContactsImport: (inputs) =>
+    ipcRenderer.invoke(IPC_CHANNELS.confirmContactsImport, inputs),
   addMessage: (input) => ipcRenderer.invoke(IPC_CHANNELS.addMessage, input),
   updateMessage: (id, input) =>
     ipcRenderer.invoke(IPC_CHANNELS.updateMessage, id, input),
